@@ -9,6 +9,7 @@ from sqlalchemy import (
     Integer,
     Table,
     func,
+    select,
     text,
 )
 from sqlalchemy.dialects.postgresql import ExcludeConstraint
@@ -150,3 +151,10 @@ class AuthSession(Base):
     expires_at: Mapped[datetime]
 
     user: Mapped[User] = relationship()
+
+FREE_SEATS = Event.capacity - (
+    select(func.count())
+    .where(Registration.event_id == Event.id, Registration.status == "active")
+    .correlate(Event)
+    .scalar_subquery()
+)

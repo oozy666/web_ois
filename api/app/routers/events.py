@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session, selectinload, with_expression
 
 from app.auth import CurrentUser,  OptionalUser, can_manage, ensure_can_manage
 from app.db import SessionDep, violated_constraint
-from app.models import Club, Event, Registration, Room
+from app.models import FREE_SEATS, Club, Event, Room
 from app.schemas import ErrorResponse, EventCreate, EventPage, EventRead, EventUpdate
 
 router = APIRouter(prefix="/api/events", tags=["Мероприятия"])
@@ -24,17 +24,10 @@ FORBIDDEN = {
 TOMSK = timezone(timedelta(hours=7))
 ACTIVE = ("pending", "published")
 
-TAKEN = (
-    select(func.count())
-    .where(Registration.event_id == Event.id, Registration.status == "active")
-    .correlate(Event)
-    .scalar_subquery()
-)
-
 FOR_READ = (
     selectinload(Event.club),
     selectinload(Event.room),
-    with_expression(Event.free_seats, Event.capacity - TAKEN),
+    with_expression(Event.free_seats, FREE_SEATS),
 )
 
 

@@ -58,9 +58,7 @@ useSeoMeta({
       <dt>Где</dt>
       <dd>{{ event.room?.name }}, {{ event.room?.building }}</dd>
       <dt>Места</dt>
-      <dd class="seats" :class="{ 'seats--none': event.free_seats <= 0 }">
-        {{ seatsLabel(event.free_seats) }} из {{ event.capacity }}
-      </dd>
+      <dd><SeatsLabel :event="event" show-capacity /></dd>
     </dl>
 
     <p class="event__description">{{ event.description }}</p>
