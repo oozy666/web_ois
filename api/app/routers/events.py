@@ -212,30 +212,3 @@ def delete_event(event_id: int, user: CurrentUser, session: SessionDep):
     ensure_can_manage(user, event.club)
     session.delete(event)
     session.commit()
-
-
-@router.delete(
-    "/{event_id}/registrations/{user_id}",
-    status_code=status.HTTP_204_NO_CONTENT,
-    responses={
-        404: {"model": ErrorResponse, "description": "Мероприятие или активная запись не найдены"},
-        409: {"model": ErrorResponse, "description": "Мероприятие уже началось (BR-5)"},
-    },
-    summary="Отменить запись на мероприятие",
-)
-def cancel_registration(event_id: int, user_id: int, session: SessionDep):
-    """BR-5: отмена записи до начала мероприятия; строка остаётся со статусом cancelled."""
-    event = get_event_or_404(session, event_id)
-    reg = session.scalars(
-        select(Registration).where(
-            Registration.event_id == event_id,
-            Registration.user_id == user_id,
-            Registration.status == "active",
-        )
-    ).first()
-    if reg is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "Активная запись не найдена")
-    if event.starts_at <= datetime.now(timezone.utc):
-        raise HTTPException(status.HTTP_409_CONFLICT, "Нельзя отменить запись: мероприятие уже началось")
-    reg.status = "cancelled"
-    session.commit()
