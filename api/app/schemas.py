@@ -6,6 +6,8 @@ class Club(BaseModel):
 
     id: int
     name: str
+    slug: str
+    description: str = ""
 
 
 class Room(BaseModel):

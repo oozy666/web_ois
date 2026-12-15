@@ -15,6 +15,19 @@ def list_clubs(session: SessionDep):
 
 
 @router.get(
+    "/clubs/slug/{slug}",
+    response_model=Club,
+    responses={404: {"model": ErrorResponse, "description": "Клуб не найден"}},
+    summary="Клуб по slug",
+)
+def get_club_by_slug(slug: str, session: SessionDep):
+    club = session.scalars(select(ClubModel).where(ClubModel.slug == slug)).first()
+    if club is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Клуб не найден")
+    return club
+
+
+@router.get(
     "/clubs/{club_id}",
     response_model=Club,
     responses={404: {"model": ErrorResponse, "description": "Клуб не найден"}},
