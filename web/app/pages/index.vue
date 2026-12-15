@@ -7,12 +7,17 @@ const route = useRoute()
 const config = useRuntimeConfig()
 
 const clubId = computed(() => Number(route.query.club) || undefined)
+const days7 = computed(() => route.query.days === '7')
 const page = computed(() => Math.max(1, Number(route.query.page) || 1))
+
+const tomskFormatter = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Tomsk' })
+const dateFrom = computed(() => (days7.value ? tomskFormatter.format(new Date()) : undefined))
+const dateTo = computed(() => (days7.value ? tomskFormatter.format(new Date(Date.now() + 7 * 86_400_000)) : undefined))
 
 const { data: clubs } = await useFetch<Club[]>('/api/clubs')
 
 const { data: afisha, error } = await useFetch<EventPage>('/api/events', {
-  query: { club_id: clubId, page, size: PAGE_SIZE },
+  query: { club_id: clubId, date_from: dateFrom, date_to: dateTo, page, size: PAGE_SIZE },
 })
 
 if (error.value) {
@@ -21,9 +26,10 @@ if (error.value) {
 
 const pages = computed(() => Math.ceil((afisha.value?.total ?? 0) / PAGE_SIZE))
 
-function afishaLink(club?: number, toPage = 1) {
+function afishaLink(club?: number, toPage = 1, days = days7.value) {
   const query: Record<string, string> = {}
   if (club) query.club = String(club)
+  if (days) query.days = '7'
   if (toPage > 1) query.page = String(toPage)
   return { path: '/', query }
 }
@@ -47,15 +53,24 @@ useSeoMeta({
     <h1>Афиша</h1>
 
     <nav class="filters" aria-label="Клубы">
-      <NuxtLink :to="afishaLink()" class="chip" :class="{ 'chip--active': !clubId }">Все</NuxtLink>
+      <NuxtLink :to="afishaLink(undefined, 1)" class="chip" :class="{ 'chip--active': !clubId }">Все</NuxtLink>
       <NuxtLink
         v-for="club in clubs"
         :key="club.id"
-        :to="afishaLink(club.id)"
+        :to="afishaLink(club.id, 1)"
         class="chip"
         :class="{ 'chip--active': club.id === clubId }"
       >
         {{ club.name }}
+      </NuxtLink>
+    </nav>
+
+    <nav class="filters" aria-label="Период">
+      <NuxtLink :to="afishaLink(clubId, 1, false)" class="chip" :class="{ 'chip--active': !days7 }">
+        Все даты
+      </NuxtLink>
+      <NuxtLink :to="afishaLink(clubId, 1, true)" class="chip" :class="{ 'chip--active': days7 }">
+        Ближайшие 7 дней
       </NuxtLink>
     </nav>
 
