@@ -1,6 +1,7 @@
 import asyncio
 import json
 import logging
+from collections import defaultdict
 from dataclasses import dataclass, field
 
 import psycopg
@@ -16,8 +17,17 @@ logger= logging.getLogger("app.live")
 LISTEN_DSN = make_url(DATABASE_URL).set(drivername="postgresql").render_as_string(hide_password=False)
 
 def notify_seats(session: Session, event_id: int) -> None:
-    free = session.scalar(select(FREE_SEATS).where(Event.id == event_id))
-    payload = json.dumps({"event_id": event_id, "free_seats": free})
+    row = session.execute(
+        select(FREE_SEATS, Event.status).where(Event.id == event_id)
+    ).first()
+    if row is None:
+        return
+    free, status = row
+    payload = json.dumps({
+        "event_id": event_id,
+        "free_seats": free if status == "published" else 0,
+        "status": status,
+    })
     session.execute(select(func.pg_notify(CHANNEL, payload)))
 
 def seats_snapshot(session: Session) -> list[dict]:
@@ -71,3 +81,39 @@ class SeatsHub:
                 await asyncio.sleep(2)
 
 hub = SeatsHub()
+
+
+class ViewersHub:
+    def __init__(self) -> None:
+        self._rooms: dict[int, set[Subscription]] = defaultdict(set)
+
+    def count(self, event_id: int) -> int:
+        return len(self._rooms.get(event_id, ()))
+
+    def subscribe(self, event_id: int) -> Subscription:
+        subscription = Subscription()
+        self._rooms[event_id].add(subscription)
+        self._broadcast(event_id)
+        return subscription
+
+    def unsubscribe(self, event_id: int, subscription: Subscription) -> None:
+        subs = self._rooms.get(event_id)
+        if not subs:
+            return
+        subs.discard(subscription)
+        if not subs:
+            self._rooms.pop(event_id, None)
+        else:
+            self._broadcast(event_id)
+
+    def _broadcast(self, event_id: int) -> None:
+        payload = json.dumps({"count": self.count(event_id)})
+        for subscription in list(self._rooms.get(event_id, ())):
+            try:
+                subscription.queue.put_nowait(payload)
+            except asyncio.QueueFull:
+                subscription.dropped = True
+                self._rooms[event_id].discard(subscription)
+
+
+viewers_hub = ViewersHub()

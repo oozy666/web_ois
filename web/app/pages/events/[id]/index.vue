@@ -25,6 +25,8 @@ const canManage = computed(() => {
 
 const participants = ref<Participant[]>([])
 const participantsLoaded = ref(false)
+const viewersCount = ref<number | null>(null)
+let viewersSource: EventSource | null = null
 
 async function loadParticipants() {
   if (!canManage.value || !event.value) return
@@ -41,7 +43,21 @@ onMounted(() => {
   if (canManage.value) {
     loadParticipants()
   }
+  if (event.value) {
+    viewersSource = new EventSource(`/api/live/events/${event.value.id}/viewers`)
+    viewersSource.addEventListener('viewers', (message) => {
+      const data = JSON.parse(message.data) as { count: number }
+      viewersCount.value = data.count
+    })
+  }
 })
+
+onUnmounted(() => {
+  viewersSource?.close()
+  viewersSource = null
+})
+
+const liveStatus = useEventStatus(() => event.value ?? { id: 0, status: '' })
 
 function onChanged() {
   refresh()
@@ -88,15 +104,17 @@ useSeoMeta({
       <dt>Где</dt>
       <dd>{{ event.room?.name }}, {{ event.room?.building }}</dd>
       <dt>Места</dt>
-      <dd class="seats" :class="{ 'seats--none': event.free_seats <= 0 }">
-        {{ seatsLabel(event.free_seats) }} из {{ event.capacity }}
-      </dd>
+      <dd><SeatsLabel :event="event" show-capacity /></dd>
+      <template v-if="viewersCount !== null">
+        <dt>Сейчас смотрят</dt>
+        <dd>{{ viewersCount }}</dd>
+      </template>
     </dl>
 
     <p class="event__description">{{ event.description }}</p>
 
     <div class="event__actions">
-      <RegisterButton v-if="event.status === 'published'" :event="event" @changed="onChanged" />
+      <RegisterButton v-if="liveStatus === 'published'" :event="event" @changed="onChanged" />
       <NuxtLink v-if="canManage" :to="`/events/${event.id}/edit`" class="button button--secondary">
         Изменить
       </NuxtLink>
