@@ -23,6 +23,13 @@ club_organizers = Table(
     Column("club_id", ForeignKey("clubs.id", ondelete="CASCADE"), primary_key=True),
 )
 
+event_tags = Table(
+    "event_tags",
+    Base.metadata,
+    Column("event_id", ForeignKey("events.id", ondelete="CASCADE"), primary_key=True),
+    Column("tag_id", ForeignKey("tags.id", ondelete="RESTRICT"), primary_key=True),
+)
+
 
 class User(Base):
     __tablename__ = "users"
@@ -102,6 +109,16 @@ class Event(Base):
     club: Mapped[Club] = relationship()
     room: Mapped[Room] = relationship()
     author: Mapped[User] = relationship()
+    tags: Mapped[list["Tag"]] = relationship(secondary=event_tags, back_populates="events")
+
+
+class Tag(Base):
+    __tablename__ = "tags"
+
+    id: Mapped[int] = mapped_column(Identity(always=True), primary_key=True)
+    name: Mapped[str] = mapped_column(unique=True)
+
+    events: Mapped[list[Event]] = relationship(secondary=event_tags, back_populates="tags")
 
 
 class Registration(Base):
