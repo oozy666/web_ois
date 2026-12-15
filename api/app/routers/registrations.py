@@ -8,6 +8,7 @@ from app.auth import CurrentUser, ensure_can_manage
 from app.db import SessionDep, violated_constraint
 from app.models import Event, Registration, User
 from app.schemas import ErrorResponse, Participant, RegistrationRead
+from app.live import notify_seats
 
 router = APIRouter(prefix="/api/events/{event_id}/registrations", tags=["Записи"])
 
@@ -47,6 +48,7 @@ def register(event_id: int, user: CurrentUser, session: SessionDep):
     registration = Registration(event_id=event_id, user_id=user.id)
     session.add(registration)
     try:
+        notify_seats(session, event_id)
         session.commit()
     except IntegrityError as exc:
         session.rollback()
@@ -106,4 +108,5 @@ def cancel_my_registration(event_id: int, user: CurrentUser, session: SessionDep
     if registration.event.starts_at <= datetime.now(timezone.utc):
         raise HTTPException(status.HTTP_409_CONFLICT, "Мероприятие уже началось — отменить запись нельзя")
     registration.status = "cancelled"
+    notify_seats(session, event_id)
     session.commit()
