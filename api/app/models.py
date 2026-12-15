@@ -172,6 +172,28 @@ class AuthSession(Base):
 
     user: Mapped[User] = relationship()
 
+    user: Mapped[User] = relationship()
+
+
+class LoginAttempt(Base):
+    __tablename__ = "login_attempts"
+
+    id: Mapped[int] = mapped_column(Identity(always=True), primary_key=True)
+    email: Mapped[str] = mapped_column(index=True)
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now(), index=True)
+
+
+class AuditLog(Base):
+    __tablename__ = "audit_log"
+
+    id: Mapped[int] = mapped_column(Identity(always=True), primary_key=True)
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now(), index=True)
+    user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    action: Mapped[str]
+    identity: Mapped[str]
+    object_id: Mapped[str | None]
+    changes: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
+
     user: Mapped[User | None] = relationship()
 
 

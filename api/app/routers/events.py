@@ -7,12 +7,9 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload, with_expression
 
-<<<<<<< HEAD
-from app.auth import CurrentUser, OptionalUser, ensure_can_manage
-=======
-from app.auth import CurrentUser,  OptionalUser, can_manage, ensure_can_manage
->>>>>>> upstream/feature/lesson-07
+from app.auth import CurrentUser, OptionalUser, can_manage, ensure_can_manage
 from app.db import SessionDep, violated_constraint
+from app.live import notify_seats
 from app.models import FREE_SEATS, Club, Event, Room
 from app.schemas import ErrorResponse, EventCreate, EventPage, EventRead, EventUpdate
 
@@ -172,6 +169,8 @@ def update_event(event_id: int, payload: EventUpdate, user: CurrentUser, session
     check_business_rules(session, checked, event_id=event_id)
     for name, value in checked.items():
         setattr(event, name, value)
+    session.flush()
+    notify_seats(session, event.id)
     commit_or_409(session)
     return load_for_read(session, event_id)
 

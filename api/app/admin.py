@@ -13,6 +13,7 @@ from starlette.responses import RedirectResponse
 from wtforms import SelectField
 
 from app.db import SessionLocal, engine
+from app.live import notify_seats
 from app.models import AuditLog, AuthSession, Club, Event, Registration, Room, User
 from app.security import SESSION_TTL, new_session_token, token_digest, verify_password
 
@@ -158,6 +159,9 @@ class EventAdmin(ModelView, model=Event):
                         changes={"status": {"old": old_status, "new": new_status}},
                     )
                 )
+            session.flush()
+            for event in events_to_update:
+                notify_seats(session, event.id)
             session.commit()
         return RedirectResponse(request.url_for("admin:list", identity=self.identity), status_code=302)
 
